@@ -1,0 +1,58 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/default/molecule.yml
+
+# * Every other scenario but validation links to this file
+driver:
+  name: default
+
+platforms:
+  - name: routeros
+
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/.."
+  playbooks:
+    create: ../default/create.yml
+    destroy: ../default/destroy.yml
+  inventory:
+    host_vars:
+      routeros:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+        # * Login of a new RouterOS, only reachable from this machine
+        routeros_api:
+          hostname: "127.0.0.1"
+          port: 8728
+          username: "admin"
+          password: ""
+          tls: false
+        # * ether1 carries the login and is never configured
+        routeros_wifi_management_ports:
+          - "ether4"
+        routeros_wifi_trunk_ports:
+          - interface: "ether2"
+            bridge: "BR_WIFI"
+            trusted: true
+        routeros_wifi_access_ports:
+          - interface: "ether3"
+            bridge: "BR_WIFI"
+            pvid: 310
+            trusted: false
+        routeros_wifi_bridge_vlans:
+          - bridge: "BR_WIFI"
+            vlan-ids: 310
+            tagged: "ether2"
+            untagged: "ether3"
+
+scenario:
+  test_sequence:
+    - destroy
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy
+
+# eof

@@ -1,0 +1,45 @@
+---
+# roles/ansible_role_routeros_wifi/tasks/interface_wireless.yml
+
+# * WPA2 with AES only is the strongest the wireless package has; it is always set here, never in the lists
+# * Unused profiles are removed last: an SSID whose security profile is removed while in use could be open for a moment
+- name: interface_wireless | Configure wireless security profiles
+  community.routeros.api_modify:
+    path: interface wireless security-profiles
+    data: >-
+      {{ routeros_wireless_security_profiles | map('combine', {
+        'mode': 'dynamic-keys',
+        'authentication-types': 'wpa2-psk',
+        'unicast-ciphers': 'aes-ccm',
+        'group-ciphers': 'aes-ccm',
+        'disable-pmkid': true
+      }) }}
+    handle_entries_content: remove_as_much_as_possible
+  no_log: true
+
+# * Fields not listed (antennas, chains, power) keep the value of the device: their defaults depend on the hardware
+- name: interface_wireless | Configure wireless radios
+  community.routeros.api_modify:
+    path: interface wireless
+    data: "{{ routeros_wireless_radios | map('combine', {'default-forwarding': false, 'wps-mode': 'disabled'}) }}"
+
+- name: interface_wireless | Configure wireless virtual interfaces
+  community.routeros.api_modify:
+    path: interface wireless
+    data: "{{ routeros_wireless_virtual_interfaces | map('combine', {'default-forwarding': false, 'wps-mode': 'disabled'}) }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^WLAN_"
+
+- name: interface_wireless | Remove unused wireless security profiles
+  community.routeros.api_modify:
+    path: interface wireless security-profiles
+    data: "{{ routeros_wireless_security_profiles }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^.+_SECURITY$"
+  no_log: true
+
+# eof

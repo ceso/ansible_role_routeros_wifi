@@ -1,0 +1,91 @@
+---
+# roles/ansible_role_routeros_wifi/tasks/interface_wifi.yml
+
+# * no_log everywhere: the menus of the wifi package also show the passphrases they inherit
+# * WPA3 with AES only is always set here, never in the lists: a client without WPA3 can't connect
+# * Unused profiles are removed last: an SSID whose security profile is removed while in use could be open for a moment
+- name: interface_wifi | Configure wifi security profiles
+  community.routeros.api_modify:
+    path: interface wifi security
+    data: >-
+      {{ routeros_wifi_security_profiles | map('combine', {
+        'authentication-types': 'wpa3-psk',
+        'management-protection': 'required',
+        'encryption': 'ccmp',
+        'group-encryption': 'ccmp',
+        'disable-pmkid': true,
+        'wps': 'disable'
+      }) }}
+    handle_entries_content: remove_as_much_as_possible
+  no_log: true
+
+- name: interface_wifi | Configure wifi datapath profiles
+  community.routeros.api_modify:
+    path: interface wifi datapath
+    data: "{{ routeros_wifi_datapath_profiles | map('combine', {'client-isolation': true}) }}"
+    handle_entries_content: remove_as_much_as_possible
+  no_log: true
+
+- name: interface_wifi | Configure wifi configuration profiles
+  community.routeros.api_modify:
+    path: interface wifi configuration
+    data: "{{ routeros_wifi_configuration_profiles }}"
+  no_log: true
+
+# * api_modify only takes a radio with its radio-mac, this module finds it by name
+- name: interface_wifi | Configure wifi radios
+  community.routeros.api_find_and_modify:
+    path: interface wifi
+    find:
+      name: "{{ item['name'] }}"
+    values: "{{ item }}"
+    require_matches_min: 1
+    require_matches_max: 1
+    ignore_dynamic: true
+    ignore_builtin: true
+  loop: "{{ routeros_wifi_radios }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+  no_log: true
+
+- name: interface_wifi | Configure wifi virtual interfaces
+  community.routeros.api_modify:
+    path: interface wifi
+    data: "{{ routeros_wifi_virtual_interfaces }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^WLAN_"
+  no_log: true
+
+- name: interface_wifi | Remove unused wifi configuration profiles
+  community.routeros.api_modify:
+    path: interface wifi configuration
+    data: "{{ routeros_wifi_configuration_profiles }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^.+_CONFIGURATION$"
+  no_log: true
+
+- name: interface_wifi | Remove unused wifi datapath profiles
+  community.routeros.api_modify:
+    path: interface wifi datapath
+    data: "{{ routeros_wifi_datapath_profiles }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^.+_DATAPATH$"
+  no_log: true
+
+- name: interface_wifi | Remove unused wifi security profiles
+  community.routeros.api_modify:
+    path: interface wifi security
+    data: "{{ routeros_wifi_security_profiles }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: name
+        regex: "^.+_SECURITY$"
+  no_log: true
+
+# eof

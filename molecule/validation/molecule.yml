@@ -1,0 +1,57 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/validation/molecule.yml
+
+# * Only runs the validations of the role, which need no RouterOS
+driver:
+  name: default
+
+platforms:
+  - name: routeros
+
+provisioner:
+  name: ansible
+  env:
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/.."
+  inventory:
+    host_vars:
+      routeros:
+        ansible_connection: local
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+        routeros_wireless_security_profiles:
+          - name: "HOME_SECURITY"
+            wpa2-pre-shared-key: "test-passphrase-123"
+        routeros_wireless_radios:
+          - default-name: "wlan1"
+            name: "wlan1"
+            mode: "ap-bridge"
+            band: "2ghz-g/n"
+            channel-width: "20mhz"
+            country: "france"
+            ssid: "Home"
+            security-profile: "HOME_SECURITY"
+            vlan-mode: "no-tag"
+            default-authentication: true
+            hide-ssid: false
+            disabled: false
+        routeros_wifi_management_ports:
+          - "ether3"
+        routeros_wifi_access_ports:
+          - interface: "ether1"
+            bridge: "BR_WIFI"
+            pvid: 310
+            trusted: true
+          - interface: "wlan1"
+            bridge: "BR_WIFI"
+            pvid: 310
+            trusted: false
+        routeros_wifi_bridge_vlans:
+          - bridge: "BR_WIFI"
+            vlan-ids: 310
+            tagged: ""
+            untagged: "ether1,wlan1"
+
+scenario:
+  test_sequence:
+    - converge
+
+# eof

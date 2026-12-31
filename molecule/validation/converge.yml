@@ -1,0 +1,611 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/validation/converge.yml
+
+- name: Converge
+  hosts: routeros
+  gather_facts: false
+  tasks:
+    - name: converge | Accept valid input
+      ansible.builtin.include_role:
+        name: ansible_role_routeros_wifi
+        tasks_from: variables.yml
+
+    - name: converge | Refuse radios in both lists
+      block:
+        - name: converge | Validate radios in both lists
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_radios:
+              - name: "wifi1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result['msg'] == 'Exactly one of routeros_wireless_radios and routeros_wifi_radios must have radios.'
+
+    - name: converge | Refuse no radios in either list
+      block:
+        - name: converge | Validate no radios in either list
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wifi_radios: []
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result['msg'] == 'Exactly one of routeros_wireless_radios and routeros_wifi_radios must have radios.'
+
+    - name: converge | Refuse a short passphrase
+      block:
+        - name: converge | Validate a short passphrase
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_security_profiles:
+              - name: "HOME_SECURITY"
+                wpa2-pre-shared-key: "short"
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'variables | Validate wireless security profiles'
+
+    - name: converge | Refuse a radio without hide-ssid
+      block:
+        - name: converge | Validate a radio without hide-ssid
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios:
+              - default-name: "wlan1"
+                name: "wlan1"
+                mode: "ap-bridge"
+                band: "2ghz-g/n"
+                channel-width: "20mhz"
+                country: "france"
+                ssid: "Home"
+                security-profile: "HOME_SECURITY"
+                vlan-mode: "no-tag"
+                default-authentication: true
+                disabled: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wireless_radios entry needs a wlan<number> name and disabled. A radio that is on also needs a ssid of 1 to 32 characters, a 2ghz or 5ghz band, channel-width, a country, a profile of routeros_wireless_security_profiles, vlan-mode, default-authentication, hide-ssid and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.'
+
+    - name: converge | Refuse a wrong virtual interface name
+      block:
+        - name: converge | Validate a wrong virtual interface name
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_virtual_interfaces:
+              - name: "guest"
+                ssid: "Guest"
+                security-profile: "HOME_SECURITY"
+                default-authentication: true
+                hide-ssid: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wireless_virtual_interfaces entry needs a name starting with WLAN_, a ssid of 1 to 32 characters, a profile of routeros_wireless_security_profiles, default-authentication, hide-ssid, vlan-mode use-tag, a vlan-id of 2 to 4094, and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.'
+
+    - name: converge | Refuse a wifi security profile with a short passphrase
+      block:
+        - name: converge | Validate a wifi security profile with a short passphrase
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wireless_virtual_interfaces: []
+            routeros_wireless_security_profiles: []
+            routeros_wifi_security_profiles:
+              - name: "HOME_SECURITY"
+                passphrase: "short"
+            routeros_wifi_datapath_profiles:
+              - name: "HOME_DATAPATH"
+            routeros_wifi_configuration_profiles:
+              - name: "HOME_CONFIGURATION"
+                mode: "ap"
+                ssid: "Home"
+                country: "France"
+                security: "HOME_SECURITY"
+                datapath: "HOME_DATAPATH"
+            routeros_wifi_radios:
+              - name: "wifi1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wifi1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_task['name'] == 'variables | Validate wifi security profiles'
+
+    - name: converge | Refuse a wrong datapath profile name
+      block:
+        - name: converge | Validate a wrong datapath profile name
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wireless_virtual_interfaces: []
+            routeros_wireless_security_profiles: []
+            routeros_wifi_security_profiles:
+              - name: "HOME_SECURITY"
+                passphrase: "test-passphrase-123"
+            routeros_wifi_datapath_profiles:
+              - name: "HOME_DATAPATH"
+              - name: "GUEST"
+            routeros_wifi_configuration_profiles:
+              - name: "HOME_CONFIGURATION"
+                mode: "ap"
+                ssid: "Home"
+                country: "France"
+                security: "HOME_SECURITY"
+                datapath: "HOME_DATAPATH"
+            routeros_wifi_radios:
+              - name: "wifi1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wifi1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_datapath_profiles entry needs a name ending in _DATAPATH.'
+
+    - name: converge | Refuse a configuration profile without a country
+      block:
+        - name: converge | Validate a configuration profile without a country
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wireless_virtual_interfaces: []
+            routeros_wireless_security_profiles: []
+            routeros_wifi_security_profiles:
+              - name: "HOME_SECURITY"
+                passphrase: "test-passphrase-123"
+            routeros_wifi_datapath_profiles:
+              - name: "HOME_DATAPATH"
+            routeros_wifi_configuration_profiles:
+              - name: "HOME_CONFIGURATION"
+                mode: "ap"
+                ssid: "Home"
+                country: ""
+                security: "HOME_SECURITY"
+                datapath: "HOME_DATAPATH"
+            routeros_wifi_radios:
+              - name: "wifi1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wifi1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_configuration_profiles entry needs a name ending in _CONFIGURATION, a ssid of 1 to 32 characters, a country, a security of routeros_wifi_security_profiles and a datapath of routeros_wifi_datapath_profiles.'
+
+    - name: converge | Refuse a wrong wifi radio name
+      block:
+        - name: converge | Validate a wrong wifi radio name
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wireless_virtual_interfaces: []
+            routeros_wireless_security_profiles: []
+            routeros_wifi_security_profiles:
+              - name: "HOME_SECURITY"
+                passphrase: "test-passphrase-123"
+            routeros_wifi_datapath_profiles:
+              - name: "HOME_DATAPATH"
+            routeros_wifi_configuration_profiles:
+              - name: "HOME_CONFIGURATION"
+                mode: "ap"
+                ssid: "Home"
+                country: "France"
+                security: "HOME_SECURITY"
+                datapath: "HOME_DATAPATH"
+            routeros_wifi_radios:
+              - name: "wlan1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wifi1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_radios entry needs a wifi<number> name and disabled. A radio that is on also needs a profile of routeros_wifi_configuration_profiles and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.'
+
+    - name: converge | Refuse a wrong wifi virtual interface name
+      block:
+        - name: converge | Validate a wrong wifi virtual interface name
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_radios: []
+            routeros_wireless_virtual_interfaces: []
+            routeros_wireless_security_profiles: []
+            routeros_wifi_security_profiles:
+              - name: "HOME_SECURITY"
+                passphrase: "test-passphrase-123"
+            routeros_wifi_datapath_profiles:
+              - name: "HOME_DATAPATH"
+            routeros_wifi_configuration_profiles:
+              - name: "HOME_CONFIGURATION"
+                mode: "ap"
+                ssid: "Home"
+                country: "France"
+                security: "HOME_SECURITY"
+                datapath: "HOME_DATAPATH"
+            routeros_wifi_radios:
+              - name: "wifi1"
+                configuration: "HOME_CONFIGURATION"
+                disabled: false
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wifi1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+            routeros_wifi_virtual_interfaces:
+              - name: "guest"
+                configuration: "HOME_CONFIGURATION"
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_virtual_interfaces entry needs a name starting with WLAN_, a profile of routeros_wifi_configuration_profiles and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.'
+
+    - name: converge | Refuse a Wi-Fi port on the MGMT bridge
+      block:
+        - name: converge | Validate a Wi-Fi port on the MGMT bridge
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_access_ports:
+              - interface: "wlan1"
+                bridge: "BR_MGMT"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_trunk_ports and routeros_wifi_access_ports entry needs bridge BR_WIFI and trusted, never a management port or ingress-filtering, and trusted is false on a Wi-Fi port.'
+
+
+    - name: converge | Refuse missing management ports
+      block:
+        - name: converge | Validate missing management ports
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_management_ports: []
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result['msg'] == 'routeros_wifi_management_ports must list the MGMT and LocalOOB ports.'
+
+
+    - name: converge | Refuse a virtual interface without vlan-id
+      block:
+        - name: converge | Validate a virtual interface without vlan-id
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wireless_virtual_interfaces:
+              - name: "WLAN_VISITORS"
+                ssid: "Guest"
+                security-profile: "HOME_SECURITY"
+                default-authentication: true
+                hide-ssid: false
+                vlan-mode: "use-tag"
+            routeros_wifi_access_ports:
+              - interface: "ether1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wlan1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+              - interface: "WLAN_VISITORS"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wireless_virtual_interfaces entry needs a name starting with WLAN_, a ssid of 1 to 32 characters, a profile of routeros_wireless_security_profiles, default-authentication, hide-ssid, vlan-mode use-tag, a vlan-id of 2 to 4094, and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.'
+
+
+    - name: converge | Refuse a management port in the bridge
+      block:
+        - name: converge | Validate a management port in the bridge
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_access_ports:
+              - interface: "ether3"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+              - interface: "wlan1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_trunk_ports and routeros_wifi_access_ports entry needs bridge BR_WIFI and trusted, never a management port or ingress-filtering, and trusted is false on a Wi-Fi port.'
+
+
+    - name: converge | Refuse a trusted Wi-Fi port
+      block:
+        - name: converge | Validate a trusted Wi-Fi port
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_access_ports:
+              - interface: "wlan1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: true
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_trunk_ports and routeros_wifi_access_ports entry needs bridge BR_WIFI and trusted, never a management port or ingress-filtering, and trusted is false on a Wi-Fi port.'
+
+
+    - name: converge | Refuse no trusted port
+      block:
+        - name: converge | Validate no trusted port
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_access_ports:
+              - interface: "wlan1"
+                bridge: "BR_WIFI"
+                pvid: 310
+                trusted: false
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result['msg'] == 'routeros_wifi_trunk_ports or routeros_wifi_access_ports needs trusted true on the port to the router.'
+
+    - name: converge | Refuse VLAN 1 in the VLAN table
+      block:
+        - name: converge | Validate VLAN 1 in the VLAN table
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_bridge_vlans:
+              - bridge: "BR_WIFI"
+                vlan-ids: 1
+                tagged: ""
+                untagged: "ether1,wlan1"
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_bridge_vlans entry needs bridge BR_WIFI and one vlan-ids from 2 to 4094, and never a management port in tagged or untagged.'
+
+    - name: converge | Refuse a management port in the VLAN table
+      block:
+        - name: converge | Validate a management port in the VLAN table
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_bridge_vlans:
+              - bridge: "BR_WIFI"
+                vlan-ids: 310
+                tagged: ""
+                untagged: "ether1,wlan1,ether3"
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'Every routeros_wifi_bridge_vlans entry needs bridge BR_WIFI and one vlan-ids from 2 to 4094, and never a management port in tagged or untagged.'
+
+    - name: converge | Refuse an access port outside the VLAN table
+      block:
+        - name: converge | Validate an access port outside the VLAN table
+          ansible.builtin.include_role:
+            name: ansible_role_routeros_wifi
+            tasks_from: variables.yml
+          vars:
+            routeros_wifi_bridge_vlans:
+              - bridge: "BR_WIFI"
+                vlan-ids: 320
+                tagged: ""
+                untagged: "ether1,wlan1"
+
+        - name: converge | Fail when the input was accepted
+          ansible.builtin.fail:
+            msg: The input was accepted.
+      rescue:
+        - name: converge | Check the error message
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_result['results'] | selectattr('failed', 'defined') | selectattr('failed')
+                | map(attribute='msg') | first
+                == 'routeros_wifi_access_ports needs the pvid of a VLAN of routeros_wifi_bridge_vlans.'
+
+# eof

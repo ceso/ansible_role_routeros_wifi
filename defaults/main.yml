@@ -1,0 +1,81 @@
+---
+# roles/ansible_role_routeros_wifi/defaults/main.yml
+
+# Wireless: LEGACY (wireless package)
+# @var routeros_wireless_security_profiles:description: >
+# `/interface wireless security-profiles` RouterOS entries, only `name` and `wpa2-pre-shared-key`
+# One per SSID, named `<NAME>_SECURITY`
+# The passphrases come from the secrets manager
+# @end
+routeros_wireless_security_profiles: []
+# @var routeros_wireless_radios:description: >
+# `/interface wireless` RouterOS entries
+# `wlan1` and so on. The first SSID of a radio runs on the radio itself
+# With several SSIDs each has `vlan-mode` `use-tag` and its `vlan-id`; an SSID with `no-tag` is untagged
+# A radio that is on has `channel-width`, `default-authentication` and `hide-ssid`
+# Exactly one of `routeros_wireless_radios` (`wireless` package) and `routeros_wifi_radios` (`wifi-qcom`)
+# has radios, it decides the package
+# @end
+routeros_wireless_radios: []
+# @var routeros_wireless_virtual_interfaces:description: >
+# `/interface wireless` RouterOS entries
+# Every further SSID of a radio, named `WLAN_<NAME>`, with a `master-interface`
+# Each has `vlan-mode` `use-tag`, its `vlan-id`, `default-authentication` and `hide-ssid`
+# @end
+routeros_wireless_virtual_interfaces: []
+
+# Wifi: NEW (wifi-qcom packages)
+# @var routeros_wifi_security_profiles:description: >
+# `/interface wifi security` RouterOS entries, only `name` and `passphrase`
+# One per SSID, named `<NAME>_SECURITY`
+# The passphrases come from the secrets manager
+# @end
+routeros_wifi_security_profiles: []
+# @var routeros_wifi_datapath_profiles:description: >
+# `/interface wifi datapath` RouterOS entries
+# One per SSID, named `<NAME>_DATAPATH`
+# @end
+routeros_wifi_datapath_profiles: []
+# @var routeros_wifi_configuration_profiles:description: >
+# `/interface wifi configuration` RouterOS entries
+# One per SSID, named `<NAME>_CONFIGURATION`
+# Joins the security and datapath profiles of the SSID
+# @end
+routeros_wifi_configuration_profiles: []
+# @var routeros_wifi_radios:description: >
+# `/interface wifi` RouterOS entries
+# `wifi1` and so on. The first SSID of a radio runs on the radio itself
+# Uses one configuration profile
+# Not together with `routeros_wireless_radios`
+# @end
+routeros_wifi_radios: []
+# @var routeros_wifi_virtual_interfaces:description: >
+# `/interface wifi` RouterOS entries
+# Every further SSID of a radio, with a `master-interface`
+# Each uses one configuration profile
+# @end
+routeros_wifi_virtual_interfaces: []
+
+# Bridge
+# @var routeros_wifi_configure_dhcp_snooping:description: Drop DHCP server replies on every port of `BR_WIFI` without `trusted: true`
+routeros_wifi_configure_dhcp_snooping: true
+# @var routeros_wifi_management_ports:description: MGMT and LocalOOB ports, required. Refused in the bridge
+routeros_wifi_management_ports: []
+# @var routeros_wifi_trunk_ports:description: >
+# `/interface bridge port` RouterOS entries of `BR_WIFI` that carry tagged frames
+# The port to the router with `trusted: true` and one per SSID with `use-tag`. The role sets `frame-types` and `pvid`
+# @end
+routeros_wifi_trunk_ports: []
+# @var routeros_wifi_access_ports:description: >
+# `/interface bridge port` RouterOS entries of `BR_WIFI` without tags, with their VLAN as `pvid`
+# An access point with a single SSID with `no-tag`: the port to the router with `trusted: true` and the radio
+# The role sets `frame-types`
+# @end
+routeros_wifi_access_ports: []
+# @var routeros_wifi_bridge_vlans:description: >
+# `/interface bridge vlan` RouterOS entries of `BR_WIFI`, one per VLAN
+# A port only carries the VLANs that name it in `tagged` or `untagged`
+# @end
+routeros_wifi_bridge_vlans: []
+
+# eof

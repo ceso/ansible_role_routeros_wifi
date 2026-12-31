@@ -1,0 +1,55 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/default/verify.yml
+
+- name: Verify
+  hosts: routeros
+  gather_facts: false
+  module_defaults:
+    group/community.routeros.api: "{{ routeros_api }}"
+  tasks:
+    - name: verify | Read bridges
+      community.routeros.api_info:
+        path: interface bridge
+        hide_defaults: false
+      register: __molecule_bridge_result
+
+    - name: verify | Read bridge ports
+      community.routeros.api_info:
+        path: interface bridge port
+        hide_defaults: false
+      register: __molecule_port_result
+
+    - name: verify | Check the bridge and its ports
+      ansible.builtin.assert:
+        that:
+          - __molecule_bridge_result['result'] | map(attribute='name') | list == ['BR_WIFI']
+          - __molecule_bridge_result['result'][0]['vlan-filtering']
+          - __molecule_bridge_result['result'][0]['ingress-filtering']
+          - __molecule_bridge_result['result'][0]['frame-types'] == 'admit-only-vlan-tagged'
+          - __molecule_bridge_result['result'][0]['pvid'] == 666
+          - __molecule_bridge_result['result'][0]['dhcp-snooping']
+          - __molecule_port_result['result'] | map(attribute='interface') | sort == ['ether2', 'ether3']
+          - __molecule_port_result['result'] | map(attribute='bridge') | unique | list == ['BR_WIFI']
+          - (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether2') | first)['trusted']
+          - not (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether3') | first)['trusted']
+          - __molecule_port_result['result'] | map(attribute='hw') | unique | list == [true]
+          - __molecule_port_result['result'] | map(attribute='ingress-filtering') | unique | list == [true]
+          - (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether2') | first)['frame-types'] == 'admit-only-vlan-tagged'
+          - (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether2') | first)['pvid'] == 666
+          - (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether3') | first)['frame-types'] == 'admit-only-untagged-and-priority-tagged'
+          - (__molecule_port_result['result'] | selectattr('interface', 'equalto', 'ether3') | first)['pvid'] == 310
+
+    - name: verify | Read VLAN table
+      community.routeros.api_info:
+        path: interface bridge vlan
+        hide_defaults: false
+      register: __molecule_vlan_result
+
+    - name: verify | Check VLAN table
+      ansible.builtin.assert:
+        that:
+          - __molecule_vlan_result['result'] | map(attribute='vlan-ids') | list == [310]
+          - __molecule_vlan_result['result'][0]['tagged'] == 'ether2'
+          - __molecule_vlan_result['result'][0]['untagged'] == 'ether3'
+
+# eof

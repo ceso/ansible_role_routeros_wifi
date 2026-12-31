@@ -1,0 +1,18 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/dhcp_snooping/converge.yml
+
+# * Only the bridge is applied, the test router has no radio
+- name: Converge
+  hosts: routeros
+  gather_facts: false
+  module_defaults:
+    group/community.routeros.api: "{{ routeros_api }}"
+  tasks:
+    - name: converge | Configure the bridge
+      ansible.builtin.include_role:
+        name: ansible_role_routeros_wifi
+        tasks_from: bridge.yml
+      vars:
+        routeros_wifi_configure_dhcp_snooping: false
+
+# eof

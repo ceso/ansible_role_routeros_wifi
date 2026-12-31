@@ -1,0 +1,195 @@
+---
+# roles/ansible_role_routeros_wifi/tasks/variables.yml
+
+# Wi-Fi package
+- name: variables | Validate radio lists
+  ansible.builtin.assert:
+    that:
+      - (routeros_wireless_radios | length > 0) != (routeros_wifi_radios | length > 0)
+    fail_msg: Exactly one of routeros_wireless_radios and routeros_wifi_radios must have radios.
+    quiet: true
+
+# Wireless: LEGACY (wireless package)
+- name: variables | Validate wireless security profiles
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^.+_SECURITY$')
+      - item['wpa2-pre-shared-key'] is match('^.{14,63}$')
+    fail_msg: >-
+      Every routeros_wireless_security_profiles entry needs a name ending in _SECURITY and a wpa2-pre-shared-key of
+      14 to 63 characters.
+    quiet: true
+  loop: "{{ routeros_wireless_security_profiles }}"
+  no_log: true
+
+- name: variables | Validate wireless radios
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^wlan[0-9]+$')
+      - item['disabled'] or item['ssid'] is match('^.{1,32}$')
+      - item['disabled'] or item['band'] is match('^(2ghz|5ghz)-')
+      - item['disabled'] or item['country'] is match('^.+$')
+      - item['disabled'] or item['security-profile'] in routeros_wireless_security_profiles | map(attribute='name')
+      - item['disabled'] or item['channel-width'] is defined
+      - item['disabled'] or item['vlan-mode'] is defined
+      - item['disabled'] or item['default-authentication'] is defined
+      - item['disabled'] or item['hide-ssid'] is defined
+      - item['disabled'] or item['name'] in (routeros_wifi_trunk_ports + routeros_wifi_access_ports) | map(attribute='interface')
+    fail_msg: >-
+      Every routeros_wireless_radios entry needs a wlan<number> name and disabled. A radio that is on also needs
+      a ssid of 1 to 32 characters, a 2ghz or 5ghz band, channel-width, a country,
+      a profile of routeros_wireless_security_profiles, vlan-mode, default-authentication, hide-ssid
+      and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.
+    quiet: true
+  loop: "{{ routeros_wireless_radios }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: variables | Validate wireless virtual interfaces
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^WLAN_.+$')
+      - item['ssid'] is match('^.{1,32}$')
+      - item['security-profile'] in routeros_wireless_security_profiles | map(attribute='name')
+      - item['default-authentication'] is defined
+      - item['hide-ssid'] is defined
+      - item['name'] in (routeros_wifi_trunk_ports + routeros_wifi_access_ports) | map(attribute='interface')
+      - item['vlan-mode'] | default('') == 'use-tag'
+      - item['vlan-id'] | default(1) >= 2
+      - item['vlan-id'] | default(1) <= 4094
+    fail_msg: >-
+      Every routeros_wireless_virtual_interfaces entry needs a name starting with WLAN_, a ssid of 1 to 32 characters,
+      a profile of routeros_wireless_security_profiles, default-authentication, hide-ssid,
+      vlan-mode use-tag, a vlan-id of 2 to 4094, and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.
+    quiet: true
+  loop: "{{ routeros_wireless_virtual_interfaces }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+# Wifi: NEW (wifi-qcom packages)
+- name: variables | Validate wifi security profiles
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^.+_SECURITY$')
+      - item['passphrase'] is match('^.{14,63}$')
+    fail_msg: >-
+      Every routeros_wifi_security_profiles entry needs a name ending in _SECURITY and a passphrase of
+      14 to 63 characters.
+    quiet: true
+  loop: "{{ routeros_wifi_security_profiles }}"
+  no_log: true
+
+- name: variables | Validate wifi datapath profiles
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^.+_DATAPATH$')
+    fail_msg: Every routeros_wifi_datapath_profiles entry needs a name ending in _DATAPATH.
+    quiet: true
+  loop: "{{ routeros_wifi_datapath_profiles }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: variables | Validate wifi configuration profiles
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^.+_CONFIGURATION$')
+      - item['ssid'] is match('^.{1,32}$')
+      - item['country'] is match('^.+$')
+      - item['security'] in routeros_wifi_security_profiles | map(attribute='name')
+      - item['datapath'] in routeros_wifi_datapath_profiles | map(attribute='name')
+    fail_msg: >-
+      Every routeros_wifi_configuration_profiles entry needs a name ending in _CONFIGURATION, a ssid of
+      1 to 32 characters, a country, a security of routeros_wifi_security_profiles and a datapath of
+      routeros_wifi_datapath_profiles.
+    quiet: true
+  loop: "{{ routeros_wifi_configuration_profiles }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: variables | Validate wifi radios
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^wifi[0-9]+$')
+      - item['disabled'] or item['configuration'] in routeros_wifi_configuration_profiles | map(attribute='name')
+      - item['disabled'] or item['name'] in (routeros_wifi_trunk_ports + routeros_wifi_access_ports) | map(attribute='interface')
+    fail_msg: >-
+      Every routeros_wifi_radios entry needs a wifi<number> name and disabled. A radio that is on also needs a
+      profile of routeros_wifi_configuration_profiles and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.
+    quiet: true
+  loop: "{{ routeros_wifi_radios }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+- name: variables | Validate wifi virtual interfaces
+  ansible.builtin.assert:
+    that:
+      - item['name'] is match('^WLAN_.+$')
+      - item['configuration'] in routeros_wifi_configuration_profiles | map(attribute='name')
+      - item['name'] in (routeros_wifi_trunk_ports + routeros_wifi_access_ports) | map(attribute='interface')
+    fail_msg: >-
+      Every routeros_wifi_virtual_interfaces entry needs a name starting with WLAN_, a profile of
+      routeros_wifi_configuration_profiles and a port in routeros_wifi_trunk_ports or routeros_wifi_access_ports.
+    quiet: true
+  loop: "{{ routeros_wifi_virtual_interfaces }}"
+  loop_control:
+    label: "{{ item['name'] }}"
+
+# Bridge
+- name: variables | Validate management ports
+  ansible.builtin.assert:
+    that:
+      - routeros_wifi_management_ports | length > 0
+    fail_msg: routeros_wifi_management_ports must list the MGMT and LocalOOB ports.
+    quiet: true
+
+- name: variables | Validate VLAN table
+  ansible.builtin.assert:
+    that:
+      - item['bridge'] == __routeros_wifi_bridge_name
+      - item['vlan-ids'] is integer
+      - item['vlan-ids'] >= 2
+      - item['vlan-ids'] <= 4094
+      - (item['tagged'] | default('')).split(',') | intersect(routeros_wifi_management_ports) | length == 0
+      - (item['untagged'] | default('')).split(',') | intersect(routeros_wifi_management_ports) | length == 0
+    fail_msg: >-
+      Every routeros_wifi_bridge_vlans entry needs bridge BR_WIFI and one vlan-ids from 2 to 4094, and never a
+      management port in tagged or untagged.
+    quiet: true
+  loop: "{{ routeros_wifi_bridge_vlans }}"
+  loop_control:
+    label: "{{ item['vlan-ids'] }}"
+
+- name: variables | Validate bridge ports
+  ansible.builtin.assert:
+    that:
+      - item['interface'] not in routeros_wifi_management_ports
+      - item['bridge'] == __routeros_wifi_bridge_name
+      - item['ingress-filtering'] is not defined
+      - not item['trusted'] or item['interface'] is not match('^(wlan|wifi|WLAN_)')
+    fail_msg: >-
+      Every routeros_wifi_trunk_ports and routeros_wifi_access_ports entry needs bridge BR_WIFI and trusted, never a
+      management port or ingress-filtering, and trusted is false on a Wi-Fi port.
+    quiet: true
+  loop: "{{ routeros_wifi_trunk_ports + routeros_wifi_access_ports }}"
+  loop_control:
+    label: "{{ item['interface'] }}"
+
+- name: variables | Validate VLANs of the access ports
+  ansible.builtin.assert:
+    that:
+      - item['pvid'] in routeros_wifi_bridge_vlans | map(attribute='vlan-ids')
+    fail_msg: routeros_wifi_access_ports needs the pvid of a VLAN of routeros_wifi_bridge_vlans.
+    quiet: true
+  loop: "{{ routeros_wifi_access_ports }}"
+  loop_control:
+    label: "{{ item['interface'] }}"
+
+- name: variables | Validate DHCP snooping
+  ansible.builtin.assert:
+    that:
+      - true in (routeros_wifi_trunk_ports + routeros_wifi_access_ports) | map(attribute='trusted', default=false)
+    fail_msg: routeros_wifi_trunk_ports or routeros_wifi_access_ports needs trusted true on the port to the router.
+    quiet: true
+  when: routeros_wifi_configure_dhcp_snooping | bool
+
+# eof

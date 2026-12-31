@@ -1,0 +1,22 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/dhcp_snooping/verify.yml
+
+- name: Verify
+  hosts: routeros
+  gather_facts: false
+  module_defaults:
+    group/community.routeros.api: "{{ routeros_api }}"
+  tasks:
+    - name: verify | Read bridges
+      community.routeros.api_info:
+        path: interface bridge
+        hide_defaults: false
+      register: __molecule_bridge_result
+
+    - name: verify | Check DHCP snooping is off
+      ansible.builtin.assert:
+        that:
+          - __molecule_bridge_result['result'] | map(attribute='name') | list == ['BR_WIFI']
+          - not __molecule_bridge_result['result'][0]['dhcp-snooping']
+
+# eof

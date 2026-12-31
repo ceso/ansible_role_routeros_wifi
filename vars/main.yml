@@ -1,0 +1,8 @@
+---
+# roles/ansible_role_routeros_wifi/vars/main.yml
+
+# Bridge
+__routeros_wifi_bridge_name: "BR_WIFI"
+__routeros_wifi_blackhole_pvid: 666
+
+# eof

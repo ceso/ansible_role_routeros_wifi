@@ -1,0 +1,19 @@
+---
+# roles/ansible_role_routeros_wifi/meta/main.yml
+
+galaxy_info:
+  author: ceso
+  description: Wi-Fi of a standalone RouterOS access point
+  license: MIT
+
+  min_ansible_version: "2.16"
+
+  galaxy_tags:
+    - routeros
+    - mikrotik
+    - wifi
+    - networking
+
+dependencies: []
+
+# eof

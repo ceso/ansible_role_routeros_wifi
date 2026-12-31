@@ -1,0 +1,36 @@
+---
+# roles/ansible_role_routeros_wifi/tasks/main.yml
+
+- name: main | Include variables configuration
+  ansible.builtin.include_tasks:
+    file: variables.yml
+    apply:
+      tags: [wifi, always]
+  tags: [wifi, always]
+
+# * wireless is the LEGACY menu (wireless package), wifi the NEW one (wifi-qcom packages)
+# * Only the menu of the installed package exists
+- name: main | Include wireless interface configuration
+  ansible.builtin.include_tasks:
+    file: interface_wireless.yml
+    apply:
+      tags: [wifi, interface_wireless]
+  when: routeros_wireless_radios | length > 0
+  tags: [wifi, interface_wireless]
+
+- name: main | Include wifi interface configuration
+  ansible.builtin.include_tasks:
+    file: interface_wifi.yml
+    apply:
+      tags: [wifi, interface_wifi]
+  when: routeros_wifi_radios | length > 0
+  tags: [wifi, interface_wifi]
+
+- name: main | Include bridge configuration
+  ansible.builtin.include_tasks:
+    file: bridge.yml
+    apply:
+      tags: [wifi, bridge]
+  tags: [wifi, bridge]
+
+# eof

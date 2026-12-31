@@ -1,0 +1,45 @@
+---
+# roles/ansible_role_routeros_wifi/tasks/bridge.yml
+
+- name: bridge | Configure Wi-Fi bridge
+  community.routeros.api_modify:
+    path: interface bridge
+    data:
+      - name: "{{ __routeros_wifi_bridge_name }}"
+        disabled: false
+        protocol-mode: "none"
+        vlan-filtering: true
+        ingress-filtering: true
+        frame-types: "admit-only-vlan-tagged"
+        pvid: "{{ __routeros_wifi_blackhole_pvid }}"
+        dhcp-snooping: "{{ routeros_wifi_configure_dhcp_snooping | bool }}"
+
+# * The port of a removed SSID stays in the bridge with a broken name like *5, it is removed too
+- name: bridge | Configure ports of the Wi-Fi bridge
+  community.routeros.api_modify:
+    path: interface bridge port
+    data: >-
+      {{
+        routeros_wifi_trunk_ports
+        | map('combine', {'frame-types': 'admit-only-vlan-tagged', 'pvid': __routeros_wifi_blackhole_pvid, 'hw': true, 'ingress-filtering': true}) | list
+        + routeros_wifi_access_ports
+        | map('combine', {'frame-types': 'admit-only-untagged-and-priority-tagged', 'hw': true, 'ingress-filtering': true}) | list
+      }}
+    handle_absent_entries: remove
+    handle_entries_content: remove_as_much_as_possible
+    restrict:
+      - field: bridge
+        values:
+          - "{{ __routeros_wifi_bridge_name }}"
+
+- name: bridge | Configure VLAN table of the Wi-Fi bridge
+  community.routeros.api_modify:
+    path: interface bridge vlan
+    data: "{{ routeros_wifi_bridge_vlans }}"
+    handle_absent_entries: remove
+    restrict:
+      - field: bridge
+        values:
+          - "{{ __routeros_wifi_bridge_name }}"
+
+# eof

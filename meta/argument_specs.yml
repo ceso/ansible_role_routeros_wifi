@@ -1,0 +1,49 @@
+---
+# roles/ansible_role_routeros_wifi/meta/argument_specs.yml
+
+argument_specs:
+  main:
+    short_description: Wi-Fi of a standalone RouterOS access point
+    options:
+      routeros_wireless_security_profiles:
+        type: list
+        elements: dict
+        no_log: true
+      routeros_wireless_radios:
+        type: list
+        elements: dict
+      routeros_wireless_virtual_interfaces:
+        type: list
+        elements: dict
+      routeros_wifi_security_profiles:
+        type: list
+        elements: dict
+        no_log: true
+      routeros_wifi_datapath_profiles:
+        type: list
+        elements: dict
+      routeros_wifi_configuration_profiles:
+        type: list
+        elements: dict
+      routeros_wifi_radios:
+        type: list
+        elements: dict
+      routeros_wifi_virtual_interfaces:
+        type: list
+        elements: dict
+      routeros_wifi_configure_dhcp_snooping:
+        type: bool
+      routeros_wifi_management_ports:
+        type: list
+        elements: str
+      routeros_wifi_trunk_ports:
+        type: list
+        elements: dict
+      routeros_wifi_access_ports:
+        type: list
+        elements: dict
+      routeros_wifi_bridge_vlans:
+        type: list
+        elements: dict
+
+# eof

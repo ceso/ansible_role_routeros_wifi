@@ -1,0 +1,17 @@
+---
+# roles/ansible_role_routeros_wifi/molecule/dhcp_snooping/prepare.yml
+
+- name: Prepare
+  hosts: routeros
+  gather_facts: false
+  module_defaults:
+    group/community.routeros.api: "{{ routeros_api }}"
+  tasks:
+    - name: prepare | Create the bridge with DHCP snooping on
+      community.routeros.api_modify:
+        path: interface bridge
+        data:
+          - name: "BR_WIFI"
+            dhcp-snooping: true
+
+# eof
